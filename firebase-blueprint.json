@@ -1,0 +1,72 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile and balance information",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "balance": { "type": "number", "description": "Current wallet balance" },
+        "stripeCustomerId": { "type": "string" },
+        "referredBy": { "type": "string", "description": "UID of the user who referred this user" },
+        "referralClaimed": { "type": "boolean", "description": "Whether the referrer has received their bonus" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "balance"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Record of a financial transaction",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "type": { "type": "string", "enum": ["in", "out"] },
+        "amount": { "type": "number" },
+        "fromUid": { "type": "string" },
+        "toUid": { "type": "string" },
+        "fromName": { "type": "string" },
+        "toName": { "type": "string" },
+        "description": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["pending", "settled", "failed"] }
+      },
+      "required": ["type", "amount", "date", "status"]
+    },
+    "PendingTransfer": {
+      "title": "PendingTransfer",
+      "description": "Money sent to an email not yet registered",
+      "type": "object",
+      "properties": {
+        "fromUid": { "type": "string" },
+        "fromName": { "type": "string" },
+        "recipientEmail": { "type": "string" },
+        "amount": { "type": "number" },
+        "date": { "type": "string", "format": "date-time" },
+        "claimed": { "type": "boolean" },
+        "claimedAt": { "type": "string", "format": "date-time" },
+        "claimedByUid": { "type": "string" }
+      },
+      "required": ["fromUid", "recipientEmail", "amount", "date", "claimed"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profile data"
+    },
+    "/transactions/{transactionId}": {
+      "schema": "Transaction",
+      "description": "Global transaction history"
+    },
+    "/pending_payments/{transactionId}": {
+      "schema": "object",
+      "description": "Internal tracking for pending mobile money payments"
+    },
+    "/pending_transfers/{transferId}": {
+      "schema": "PendingTransfer",
+      "description": "Stored transfers for non-users"
+    }
+  }
+}

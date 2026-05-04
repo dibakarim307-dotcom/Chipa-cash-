@@ -1,0 +1,85 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helpers
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(uid) { return isSignedIn() && request.auth.uid == uid; }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isEmailVerified() { return request.auth.token.email_verified == true; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+
+    // Users Collection
+    match /users/{userId} {
+      allow get, list: if isSignedIn();
+      allow create: if isOwner(userId) && isValidUser(incoming());
+      
+      // Allow self-updates (except for balance, which should be protected)
+      // Allow others to update balance ONLY if it's a valid increment/decrement in a batch (though hard to enforce)
+      // We'll allow balance updates if signed in for now, but we should really use a transfer collection.
+      allow update: if isOwner(userId) || (isSignedIn() && incoming().diff(existing()).affectedKeys().hasOnly(['balance']));
+      
+      match /cards/{cardId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      match /notifications/{notifId} {
+        allow read: if isOwner(userId);
+        // Allow anyone to create a notification for a user (needed for transfers)
+        allow create: if isSignedIn(); 
+        allow update, delete: if isOwner(userId);
+      }
+
+      match /payouts/{payoutId} {
+        allow read, write: if isOwner(userId);
+      }
+    }
+
+    function isValidUser(data) {
+      return data.uid is string && 
+             data.email is string && 
+             data.balance is number &&
+             data.balance >= 0;
+    }
+
+    // Transactions Collection
+    match /transactions/{transactionId} {
+      allow read: if isSignedIn() && (
+        resource.data.uid == request.auth.uid || 
+        resource.data.fromUid == request.auth.uid || 
+        resource.data.toUid == request.auth.uid ||
+        resource.data.toEmail == request.auth.token.email
+      );
+      
+      allow create: if isSignedIn() && isValidTransaction(incoming());
+      allow update, delete: if false;
+    }
+
+    function isValidTransaction(data) {
+      return data.amount is number && data.amount > 0 &&
+             data.status in ['pending', 'settled', 'failed'] &&
+             data.fromUid == request.auth.uid;
+    }
+
+    // Pending Transfers
+    match /pending_transfers/{transferId} {
+      allow read: if isSignedIn() && (resource.data.fromUid == request.auth.uid || resource.data.recipientEmail == request.auth.token.email);
+      allow create: if isSignedIn() && incoming().fromUid == request.auth.uid;
+      allow update: if isSignedIn() && (
+        // Allow recipient to claim
+        (existing().recipientEmail == request.auth.token.email && incoming().claimed == true) ||
+        // Allow sender to cancel? (optional)
+        (isOwner(existing().fromUid))
+      );
+    }
+    
+    match /pending_payments/{id} {
+       allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "Chipa Cash",
+  "description": "A modern digital wallet with Firebase authentication, real-time Chipa-to-Chipa transfers, and Stripe integration for seamless payments.",
+  "requestFramePermissions": [
+    "publickey-credentials-create",
+    "publickey-credentials-get",
+    "webauthn",
+    "web-share",
+    "payment",
+    "clipboard-write",
+    "accelerometer",
+    "gyroscope",
+    "magnetometer"
+  ],
+  "majorCapabilities": []
+}
